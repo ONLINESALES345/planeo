@@ -6,10 +6,12 @@ final class OverlayState: ObservableObject {
     @Published var typing = false
     @Published var showResult = false
     @Published var draft = ""
+    @Published var muted: Bool { didSet { UserDefaults.standard.set(muted, forKey: "muted") } }
     @Published var model: String { didSet { UserDefaults.standard.set(model, forKey: "model") } }
     @Published var vision: String { didSet { UserDefaults.standard.set(vision, forKey: "vision") } }
 
     init() {
+        muted = UserDefaults.standard.bool(forKey: "muted")
         model = UserDefaults.standard.string(forKey: "model") ?? "claude-haiku-5-5"
         vision = UserDefaults.standard.string(forKey: "vision") ?? "auto"
     }
@@ -21,6 +23,7 @@ struct OverlayActions {
     var type: () -> Void = {}
     var send: () -> Void = {}
     var close: () -> Void = {}
+    var mute: () -> Void = {}
     var resized: (CGSize) -> Void = { _ in }
 }
 
@@ -57,6 +60,36 @@ struct Orb: View {
         }
         .frame(width: 80, height: 80)
         .animation(.easeOut(duration: 0.12), value: level)
+    }
+}
+
+/// Botones bajo el orbe: silenciar el micrófono y escribir.
+struct Controls: View {
+    let muted: Bool
+    let mute: () -> Void
+    let type: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            button(muted ? "mic.slash.fill" : "mic.fill", on: muted,
+                   help: muted ? "Activar micrófono" : "Silenciar micrófono", action: mute)
+            button("keyboard", on: false, help: "Escribir", action: type)
+        }
+        .frame(width: 80)
+    }
+
+    private func button(_ icon: String, on: Bool, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 32, height: 32)
+                .background(on ? Color.red : Color(white: 0.22), in: Circle())
+                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 }
 
@@ -142,6 +175,7 @@ struct OverlayView: View {
         VStack(alignment: .trailing, spacing: 6) {
             Orb(listening: voice.listening, working: agent.running && agent.pending == nil, level: voice.level)
                 .overlay(Handle(onClick: actions.talk))
+            Controls(muted: state.muted, mute: actions.mute, type: actions.type)
             if voice.listening {
                 pill("Escuchando", icon: "stop.fill", action: actions.talk)
                 if !state.draft.isEmpty { bubble(state.draft) }

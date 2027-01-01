@@ -6,7 +6,7 @@ Proyecto independiente, inspirado en la idea de los agentes que manejan la compu
 
 Una burbuja flotante se queda encima de todo: otros escritorios, otras apps y pantalla completa.
 
-> **Versión 0.2.0, experimental.** La 0.1.0 hizo de principio a fin una tarea sencilla en la Calculadora. En la 0.2.0 están probados la compilación, las pruebas internas, la ventana flotante, la respuesta de Claude y el control en la Calculadora; la voz y la vista de pantalla faltan por probar. El cursor propio solo se ha probado moviéndose, no dentro de una tarea. Úsala mirando la pantalla.
+> **Versión 0.4.0, experimental.** Versiones anteriores completaron cálculos sencillos en la Calculadora. El cursor propio no se ha probado dentro de una tarea, ni el botón de silencio con clics reales, ni la voz, ni la vista de pantalla. Úsala mirando la pantalla.
 
 ## Requisitos
 
@@ -29,7 +29,8 @@ Al abrirla, dale **Accesibilidad** y **Grabación de pantalla**, y ciérrala y �
 ## Usar
 
 - `⌥ Espacio` (o clic en el orbe): escucha. Se manda solo al dejar de hablar.
-- `⌥ ⇧ Espacio`: escribir.
+- `⌥ ⇧ Espacio` o el botón del teclado: escribir.
+- Botón del micrófono, bajo el orbe: silenciarlo o activarlo. Silenciado (rojo), Planeo no escucha.
 - Arrastra el orbe para moverlo.
 - `Esc Esc` o ■ lo detienen.
 - Planeo tiene su propio cursor naranja, para que veas a dónde va. Casi siempre pulsa sin mover tu mouse; cuando no puede, lo usa un instante y lo regresa.

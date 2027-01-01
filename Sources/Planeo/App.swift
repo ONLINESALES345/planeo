@@ -11,6 +11,11 @@ final class Panel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
+/// Los botones responden al primer clic aunque Planeo no sea la app activa.
+final class FirstClickHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let agent = Agent()
@@ -29,6 +34,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         actions.type = { [weak self] in self?.type() }
         actions.send = { [weak self] in self?.send() }
         actions.close = { [weak self] in self?.state.typing = false }
+        actions.mute = { [weak self] in self?.toggleMute() }
         actions.resized = { [weak self] size in DispatchQueue.main.async { self?.fit(size) } }
 
         panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 96),
@@ -40,7 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        let host = NSHostingView(rootView: OverlayView(agent: agent, voice: voice, state: state, actions: actions))
+        let host = FirstClickHost(rootView: OverlayView(agent: agent, voice: voice, state: state, actions: actions))
         host.sizingOptions = []
         panel.contentView = host
         if let screen = NSScreen.main?.visibleFrame {
@@ -124,10 +130,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func talk() {
         if agent.running { agent.stop(); return }
         panel.orderFrontRegardless()
+        if state.muted { flash("Micrófono silenciado. Toca el botón rojo para activarlo."); return }
         if !voice.listening { state.draft = ""; state.typing = false; state.showResult = false }
         voice.toggle(onText: { [weak self] in self?.state.draft = $0 },
                      onDone: { [weak self] in self?.state.draft = $0; self?.send() },
                      onError: { [weak self] in self?.agent.show($0); self?.state.showResult = true })
+    }
+
+    private func toggleMute() {
+        state.muted.toggle()
+        if state.muted { voice.cancel() }     // lo que se estaba oyendo se descarta
+        if !agent.running { flash(state.muted ? "Micrófono silenciado." : "Micrófono activado.") }
+    }
+
+    /// Aviso corto en la burbuja.
+    private func flash(_ message: String) {
+        agent.show(message)
+        state.typing = false
+        state.showResult = true
+        hideResult?.cancel()
+        hideResult = Task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            if !Task.isCancelled { state.showResult = false }
+        }
     }
 
     private func type() {
