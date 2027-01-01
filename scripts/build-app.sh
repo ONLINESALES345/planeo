@@ -1,5 +1,5 @@
 #!/bin/bash
-# Compila Planeo y arma dist/Planeo.app (firma ad-hoc).
+# Compila Planeo y arma dist/Planeo.app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 VERSION="0.3.0"
@@ -25,6 +25,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSSpeechRecognitionUsageDescription</key><string>Planeo convierte tu voz en texto.</string>
 </dict></plist>
 PLIST
-codesign --force --sign - "$APP"
+# Con un certificado propio llamado "Planeo Local Signing" macOS conserva los permisos entre versiones.
+# Sin él se firma ad-hoc y hay que volver a darlos en cada compilación.
+IDENTITY="-"
+security find-identity -p codesigning | grep -q '"Planeo Local Signing"' && IDENTITY="Planeo Local Signing"
+codesign --force --sign "$IDENTITY" "$APP"
 (cd dist && ditto -c -k --keepParent Planeo.app Planeo.zip)
 echo "Listo: $APP"
