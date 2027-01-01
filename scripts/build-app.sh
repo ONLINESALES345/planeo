@@ -1,0 +1,28 @@
+#!/bin/bash
+# Compila Planeo y arma dist/Planeo.app (firma ad-hoc).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+VERSION="0.1.0"
+swift build -c release
+APP=dist/Planeo.app
+rm -rf dist && mkdir -p "$APP/Contents/MacOS"
+cp "$(swift build -c release --show-bin-path)/Planeo" "$APP/Contents/MacOS/Planeo"
+cat > "$APP/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleExecutable</key><string>Planeo</string>
+  <key>CFBundleIdentifier</key><string>io.github.onlinesales345.planeo</string>
+  <key>CFBundleName</key><string>Planeo</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$VERSION</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Planeo usa el micrófono para dictarle tareas.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Planeo convierte tu voz en texto.</string>
+</dict></plist>
+PLIST
+codesign --force --sign - "$APP"
+(cd dist && ditto -c -k --keepParent Planeo.app Planeo.zip)
+echo "Listo: $APP"
