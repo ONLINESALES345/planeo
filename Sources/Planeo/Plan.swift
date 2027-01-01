@@ -49,6 +49,8 @@ enum Prompt {
 
 
     Reglas:
+    - Para abrir una app usa siempre open_app: la app presiona cmd+space, escribe el nombre y Enter. \
+    No hagas tú esos pasos ni la busques en el Dock.
     - Sé rápido: haz en un solo turno todo lo que puedas.
     - Manda varias acciones por turno cuando no necesites ver el resultado entre ellas.
     - Después de open_app termina el turno para ver la pantalla nueva.

@@ -1,6 +1,6 @@
 import AppKit
 
-/// Atajo sin modelo: "abre Safari" se hace al instante.
+/// Atajo sin modelo: "abre Safari" va directo, sin consultar a Claude.
 enum Fast {
     static func appName(in command: String) -> String? {
         let text = command.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))

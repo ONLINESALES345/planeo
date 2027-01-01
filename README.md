@@ -39,7 +39,7 @@ Al abrirla, dale **Accesibilidad** y **Grabación de pantalla**, y ciérrala y �
 - **Modelo:** Haiku (rápido, el normal), Sonnet u Opus.
 - **Ver:** *auto* solo captura la pantalla cuando hace falta, que es lo más rápido; *siempre* o *nunca*.
 
-"Abre Safari" y órdenes así se hacen al instante, sin consultar al modelo. Claude se queda encendido en segundo plano para no perder tiempo al arrancar.
+Las apps se abren con `⌘ Espacio`, su nombre y Enter. "Abre Safari" y órdenes así no consultan al modelo. Claude se queda encendido en segundo plano para no perder tiempo al arrancar.
 
 ## Seguridad y privacidad
 

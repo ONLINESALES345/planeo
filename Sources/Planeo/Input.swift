@@ -77,16 +77,39 @@ enum Input {
         post(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: amount, wheel2: 0, wheel3: 0))
     }
 
-    static func openApp(_ name: String) async throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-        process.arguments = ["-a", name]
-        try process.run()
-        process.waitUntilExit()
-        if process.terminationStatus != 0 {
-            guard let url = Fast.find(name) else { throw PlaneoError("No encontré la app \(name).") }
-            _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+    /// ¿Está abierto el buscador de Spotlight?
+    private static func spotlightVisible() -> Bool {
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+        return windows.contains {
+            $0["kCGWindowOwnerName"] as? String == "Spotlight" && ($0["kCGWindowLayer"] as? Int ?? 0) > 0
         }
-        try await Task.sleep(nanoseconds: 600_000_000)
+    }
+
+    private static func isFront(_ name: String) -> Bool {
+        guard let app = NSWorkspace.shared.frontmostApplication else { return false }
+        if let url = Fast.find(name), app.bundleURL?.standardizedFileURL == url.standardizedFileURL { return true }
+        return app.localizedName?.compare(name, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame
+    }
+
+    /// Abre la app como lo harías tú: ⌘ Espacio, el nombre y Enter.
+    static func openApp(_ name: String) async throws {
+        func pause(_ seconds: Double) async throws { try await Task.sleep(nanoseconds: UInt64(seconds * 1e9)) }
+        try press("cmd+space")
+        try await pause(0.35)
+        // Solo se escribe si Spotlight de verdad se abrió: si no, el texto caería en la app de enfrente.
+        if spotlightVisible() {
+            type(name)
+            try await pause(0.6)
+            if spotlightVisible() {
+                try press("return")
+                try await pause(0.8)
+                if isFront(name) { return }
+                if spotlightVisible() { try press("escape") }
+            }
+        }
+        // Respaldo si Spotlight está apagado o no encontró la app.
+        guard let url = Fast.find(name) else { throw PlaneoError("No encontré la app \(name).") }
+        _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        try await pause(0.6)
     }
 }

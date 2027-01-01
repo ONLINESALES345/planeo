@@ -76,15 +76,15 @@ final class Agent: ObservableObject {
     }
 
     private func run(_ goal: String) async throws {
-        if let name = Fast.appName(in: goal), let url = Fast.find(name) {
-            let app = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
-            lastApp = app
-            note("Abrí \(app.localizedName ?? name).")
-            note("Listo.")
-            return
-        }
         guard AXIsProcessTrusted() else {
             throw PlaneoError("Falta el permiso de Accesibilidad (Ajustes › Privacidad y seguridad).")
+        }
+        if let name = Fast.appName(in: goal), Fast.find(name) != nil {
+            try await Input.openApp(name)
+            lastApp = NSWorkspace.shared.frontmostApplication
+            note("Abrí \(name).")
+            note("Listo.")
+            return
         }
         let brain = try takeBrain()
         self.brain = brain
