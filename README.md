@@ -6,7 +6,7 @@ Proyecto independiente, inspirado en la idea de los agentes que manejan la compu
 
 Una burbuja flotante se queda encima de todo: otros escritorios, otras apps y pantalla completa.
 
-> **Versión 0.5.0, experimental.** Versiones anteriores completaron cálculos sencillos en la Calculadora. El cursor propio no se ha probado dentro de una tarea, ni el botón de silencio con clics reales, ni la escucha continua, ni la vista de pantalla. Úsala mirando la pantalla.
+> **Versión 0.5.1, experimental.** Versiones anteriores completaron cálculos sencillos en la Calculadora. El cursor propio no se ha probado dentro de una tarea, ni el botón de silencio con clics reales, ni la escucha continua, ni la vista de pantalla. Úsala mirando la pantalla.
 
 ## Requisitos
 
