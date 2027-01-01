@@ -9,6 +9,7 @@ enum Snapshot {
             Orb(listening: false, working: false, level: 0)
             VStack { Orb(listening: true, working: false, level: 0.5); label("Escuchando ■") }
             VStack { Orb(listening: false, working: false, level: 0); label("Trabajando ■") }
+            CursorView()
         }
         .padding(24)
         .background(Color(white: 0.12))

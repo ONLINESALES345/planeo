@@ -206,6 +206,17 @@ struct Main {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         if let path = value("--snapshot") { exit(Snapshot.write(to: path)) }
+        // Prueba visual del cursor, sin permisos: Planeo --cursor-test
+        if args.contains("--cursor-test") {
+            Task { @MainActor in
+                for point in [CGPoint(x: 300, y: 300), CGPoint(x: 900, y: 500), CGPoint(x: 600, y: 250)] {
+                    await Cursor.shared.move(to: point)
+                    try? await Task.sleep(nanoseconds: 1_200_000_000)
+                }
+                exit(0)
+            }
+            app.run()
+        }
         // Modo terminal: Planeo --run "tarea" [--model id] [--no-screen]
         if let task = value("--run") {
             let agent = Agent()
@@ -216,7 +227,7 @@ struct Main {
                 while agent.running { try? await Task.sleep(nanoseconds: 100_000_000) }
                 exit(agent.log.last == "Listo." ? 0 : 1)
             }
-            RunLoop.main.run()
+            app.run()
         }
         let delegate = AppDelegate()
         app.delegate = delegate

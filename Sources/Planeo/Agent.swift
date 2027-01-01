@@ -43,6 +43,7 @@ final class Agent: ObservableObject {
             catch { note(Task.isCancelled ? "Detenido." : error.localizedDescription) }
             brain?.stop()
             brain = nil
+            Cursor.shared.hide()
             running = false
             if !CommandLine.arguments.contains("--run") { prepare(model: model) }
         }
@@ -87,6 +88,7 @@ final class Agent: ObservableObject {
         let brain = try takeBrain()
         self.brain = brain
         lastApp?.activate()
+        Cursor.shared.show()
         var feedback = ""
         var look = false
 
@@ -167,13 +169,19 @@ final class Agent: ObservableObject {
             try await Input.openApp(name)
         case "click":
             guard let element else { throw PlaneoError("Ese número de elemento no existe.") }
-            // AXPress no mueve el cursor; si no se puede, clic real.
+            let center = CGPoint(x: element.frame.midX, y: element.frame.midY)
+            await Cursor.shared.move(to: center)
+            try Task.checkCancellation()
+            // AXPress no mueve tu mouse; si no se puede, clic real.
             if AXUIElementPerformAction(element.ref, kAXPressAction as CFString) != .success {
-                Input.click(CGPoint(x: element.frame.midX, y: element.frame.midY))
+                Input.click(center)
             }
         case "click_at":
             guard let x = action.x, let y = action.y, let shot else { throw PlaneoError("No hay captura.") }
-            Input.click(CGPoint(x: x * shot.pointsPerPixel, y: y * shot.pointsPerPixel))
+            let point = CGPoint(x: x * shot.pointsPerPixel, y: y * shot.pointsPerPixel)
+            await Cursor.shared.move(to: point)
+            try Task.checkCancellation()
+            Input.click(point)
         case "type":
             if Screen.focusedIsSecure() { throw PlaneoError("Es un campo de contraseña: escríbela tú.") }
             Input.type(action.text ?? "")
