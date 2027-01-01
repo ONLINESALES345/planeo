@@ -12,9 +12,10 @@ final class Voice: ObservableObject {
     private var silence: Task<Void, Never>?
     private var heard = ""
     private var onDone: ((String) -> Void)?
+    private var onSilence: (() -> Void)?
 
     func toggle(onText: @escaping (String) -> Void, onDone: @escaping (String) -> Void,
-                onError: @escaping (String) -> Void) {
+                onError: @escaping (String) -> Void, onSilence: @escaping () -> Void) {
         if listening { finish(send: true); return }
         Task {
             guard await Voice.authorized() else {
@@ -23,6 +24,7 @@ final class Voice: ObservableObject {
             }
             guard !listening else { return }
             self.onDone = onDone
+            self.onSilence = onSilence
             do { try begin(onText) }
             catch { finish(send: false); onError(error.localizedDescription) }
         }
@@ -100,7 +102,8 @@ final class Voice: ObservableObject {
         request?.endAudio()
         recognition?.cancel()
         request = nil
-        if send, !heard.isEmpty { onDone?(heard) }
+        let said = heard
         heard = ""
+        if send { if said.isEmpty { onSilence?() } else { onDone?(said) } }
     }
 }

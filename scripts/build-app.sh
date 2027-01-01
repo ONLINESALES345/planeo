@@ -2,7 +2,7 @@
 # Compila Planeo y arma dist/Planeo.app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="0.4.0"
+VERSION="0.4.1"
 swift build -c release
 APP=dist/Planeo.app
 rm -rf dist && mkdir -p "$APP/Contents/MacOS"

@@ -24,6 +24,7 @@ struct OverlayActions {
     var send: () -> Void = {}
     var close: () -> Void = {}
     var mute: () -> Void = {}
+    var stop: () -> Void = {}
     var resized: (CGSize) -> Void = { _ in }
 }
 
@@ -177,12 +178,13 @@ struct OverlayView: View {
                 .overlay(Handle(onClick: actions.talk))
             Controls(muted: state.muted, mute: actions.mute, type: actions.type)
             if voice.listening {
-                pill("Escuchando", icon: "stop.fill", action: actions.talk)
+                pill("Escuchando", icon: "stop.fill", action: actions.stop)
                 if !state.draft.isEmpty { bubble(state.draft) }
+                else if state.showResult, let last = agent.log.last { bubble(last) }
             } else if let pending = agent.pending {
                 confirmation(pending)
             } else if agent.running {
-                pill("Trabajando", icon: "stop.fill") { agent.stop() }
+                pill("Trabajando", icon: "stop.fill", action: actions.stop)
                 if agent.log.count > 1, let last = agent.log.last { bubble(last) }
             } else if state.typing {
                 composer

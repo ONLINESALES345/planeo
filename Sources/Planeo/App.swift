@@ -27,6 +27,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var lastEscape = Date.distantPast
     private var cancellables: Set<AnyCancellable> = []
     private var hideResult: Task<Void, Never>?
+    private var conversation = false          // manos libres encendido
+    private var listenStart = Date.distantPast
+    private var quickFailures = 0
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         var actions = OverlayActions()
@@ -35,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         actions.send = { [weak self] in self?.send() }
         actions.close = { [weak self] in self?.state.typing = false }
         actions.mute = { [weak self] in self?.toggleMute() }
+        actions.stop = { [weak self] in self?.stopAll() }
         actions.resized = { [weak self] size in DispatchQueue.main.async { self?.fit(size) } }
 
         panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 96),
@@ -68,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     try? await Task.sleep(nanoseconds: 9_000_000_000)
                     if !Task.isCancelled { self.state.showResult = false }
                 }
+                self.resumeListening()
             }
         }.store(in: &cancellables)
 
@@ -99,9 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if Date().timeIntervalSince(self.lastEscape) < 0.6 {
-                    self.agent.stop()
-                    self.voice.cancel()
-                    self.state.typing = false
+                    self.stopAll()
                 }
                 self.lastEscape = Date()
             }
@@ -126,21 +129,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                        display: true)
     }
 
-    /// Empieza a escuchar; si ya escucha, manda; si está trabajando, para.
+    /// Empieza a escuchar; si ya escucha, manda lo que oyó; si está trabajando, para.
     private func talk() {
-        if agent.running { agent.stop(); return }
+        if agent.running { stopAll(); return }
         panel.orderFrontRegardless()
         if state.muted { flash("Micrófono silenciado. Toca el botón rojo para activarlo."); return }
-        if !voice.listening { state.draft = ""; state.typing = false; state.showResult = false }
-        voice.toggle(onText: { [weak self] in self?.state.draft = $0 },
-                     onDone: { [weak self] in self?.state.draft = $0; self?.send() },
-                     onError: { [weak self] in self?.agent.show($0); self?.state.showResult = true })
+        if voice.listening {
+            if state.draft.isEmpty { stopAll() } else { listen() }   // listen() con el micro abierto = enviar ya
+            return
+        }
+        conversation = true
+        quickFailures = 0
+        state.typing = false
+        state.showResult = false
+        listen()
+    }
+
+    private func listen() {
+        if !voice.listening { state.draft = ""; listenStart = Date() }
+        voice.toggle(
+            onText: { [weak self] in self?.state.draft = $0; self?.quickFailures = 0 },
+            onDone: { [weak self] text in
+                guard let self else { return }
+                self.state.draft = text
+                if Conversation.isGoodbye(text) { self.stopAll(); self.flash("Dejé de escuchar.") }
+                else { self.send() }
+            },
+            onError: { [weak self] in self?.conversation = false; self?.flash($0) },
+            onSilence: { [weak self] in
+                guard let self else { return }
+                // Si el dictado se corta al instante varias veces, no reintentar sin fin.
+                self.quickFailures = Date().timeIntervalSince(self.listenStart) < 1.5 ? self.quickFailures + 1 : 0
+                if self.quickFailures >= 3 { self.conversation = false; self.flash("El dictado no está respondiendo.") }
+                else { self.resumeListening() }
+            })
+    }
+
+    /// Vuelve a abrir el micrófono si la conversación sigue.
+    private func resumeListening() {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard let self, self.conversation, !self.state.muted, !self.state.typing,
+                  !self.agent.running, !self.voice.listening else { return }
+            self.listen()
+        }
+    }
+
+    /// ■, Esc Esc o una despedida: se acaba todo.
+    private func stopAll() {
+        conversation = false
+        agent.stop()
+        voice.cancel()
+        state.typing = false
     }
 
     private func toggleMute() {
         state.muted.toggle()
         if state.muted { voice.cancel() }     // lo que se estaba oyendo se descarta
         if !agent.running { flash(state.muted ? "Micrófono silenciado." : "Micrófono activado.") }
+        if !state.muted { resumeListening() }
     }
 
     /// Aviso corto en la burbuja.
@@ -157,6 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func type() {
         guard !agent.running else { return }
+        conversation = false
         voice.cancel()
         state.draft = ""
         state.showResult = false

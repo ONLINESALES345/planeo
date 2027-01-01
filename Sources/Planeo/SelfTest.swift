@@ -29,6 +29,8 @@ enum SelfTest {
         check("atajo: abre Safari", Fast.appName(in: "Abre Safari.") == "Safari")
         check("atajo: no aplica a tareas largas", Fast.appName(in: "abre Notas y escribe hola") == nil)
         check("atajo: encuentra la Calculadora", Fast.find("Calculator") != nil)
+        check("despedida: 'Ya, gracias.'", Conversation.isGoodbye("Ya, gracias."))
+        check("una orden no es despedida", !Conversation.isGoodbye("para Juan escribe hola"))
         return failed == 0 ? 0 : 1
     }
 }
