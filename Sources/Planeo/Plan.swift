@@ -1,7 +1,7 @@
 import Foundation
 
 struct Action: Decodable {
-    let type: String          // open_app, click, click_at, type, key, scroll, wait
+    let type: String          // open_app, click, click_at, type, key, scroll, wait, look
     var element: Int?
     var x: Double?
     var y: Double?
@@ -45,8 +45,11 @@ enum Prompt {
     {"type":"key","keys":"cmd+l"}           // también return, tab, escape, delete, flechas
     {"type":"scroll","direction":"down"}
     {"type":"wait","seconds":1}
+    {"type":"look"}                         // pide una captura para el siguiente turno
+
 
     Reglas:
+    - Sé rápido: haz en un solo turno todo lo que puedas.
     - Manda varias acciones por turno cuando no necesites ver el resultado entre ellas.
     - Después de open_app termina el turno para ver la pantalla nueva.
     - done=true solo cuando comprobaste en pantalla que la tarea quedó hecha, o si no se puede; \

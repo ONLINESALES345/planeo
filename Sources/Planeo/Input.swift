@@ -83,7 +83,10 @@ enum Input {
         process.arguments = ["-a", name]
         try process.run()
         process.waitUntilExit()
-        if process.terminationStatus != 0 { throw PlaneoError("No encontré la app \(name).") }
-        try await Task.sleep(nanoseconds: 900_000_000)
+        if process.terminationStatus != 0 {
+            guard let url = Fast.find(name) else { throw PlaneoError("No encontré la app \(name).") }
+            _ = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+        }
+        try await Task.sleep(nanoseconds: 600_000_000)
     }
 }

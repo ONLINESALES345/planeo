@@ -3,53 +3,77 @@ import Carbon.HIToolbox
 import Combine
 import SwiftUI
 
-/// Panel flotante que no roba el foco a la app que estás usando.
+/// Ventana transparente que flota sobre todo, en todos los escritorios y en pantalla completa,
+/// sin quitarle el foco a la app que estás usando.
 final class Panel: NSPanel {
     var acceptsKeys = true
     override var canBecomeKey: Bool { acceptsKeys }
+    override var canBecomeMain: Bool { false }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let agent = Agent()
     let voice = Voice()
+    let state = OverlayState()
     private var panel: Panel!
     private var status: NSStatusItem!
     private var watchers: [Any] = []
     private var lastEscape = Date.distantPast
-    private var cancellable: AnyCancellable?
+    private var cancellables: Set<AnyCancellable> = []
+    private var hideResult: Task<Void, Never>?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 420, height: 320),
-                      styleMask: [.titled, .closable, .nonactivatingPanel, .fullSizeContentView],
-                      backing: .buffered, defer: false)
-        panel.titlebarAppearsTransparent = true
-        panel.titleVisibility = .hidden
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        var actions = OverlayActions()
+        actions.talk = { [weak self] in self?.talk() }
+        actions.type = { [weak self] in self?.type() }
+        actions.send = { [weak self] in self?.send() }
+        actions.close = { [weak self] in self?.state.typing = false }
+        actions.resized = { [weak self] size in DispatchQueue.main.async { self?.fit(size) } }
+
+        panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 96),
+                      styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        panel.contentView = NSHostingView(rootView: PanelView(agent: agent, voice: voice, draft: Draft()))
+        let host = NSHostingView(rootView: OverlayView(agent: agent, voice: voice, state: state, actions: actions))
+        host.sizingOptions = []
+        panel.contentView = host
         if let screen = NSScreen.main?.visibleFrame {
-            panel.setFrameOrigin(NSPoint(x: screen.maxX - 440, y: screen.minY + 20))
+            panel.setFrameTopLeftPoint(NSPoint(x: screen.maxX - 328, y: screen.maxY - 8))
         }
+
+        // Mientras trabaja no acepta teclado: lo que escribe va a tu app.
+        agent.$running.removeDuplicates().dropFirst().sink { [weak self] running in
+            guard let self else { return }
+            self.panel.acceptsKeys = !running
+            self.hideResult?.cancel()
+            if running {
+                self.state.typing = false
+                self.state.showResult = false
+                if self.panel.isKeyWindow { self.panel.orderOut(nil); self.panel.orderFrontRegardless() }
+            } else {
+                self.state.showResult = true
+                self.hideResult = Task {
+                    try? await Task.sleep(nanoseconds: 9_000_000_000)
+                    if !Task.isCancelled { self.state.showResult = false }
+                }
+            }
+        }.store(in: &cancellables)
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName: "paperplane.fill", accessibilityDescription: "Planeo")
         let menu = NSMenu()
-        menu.addItem(withTitle: "Abrir Planeo", action: #selector(show), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Hablar  (⌥Espacio)", action: #selector(talkFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Escribir  (⌥⇧Espacio)", action: #selector(typeFromMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Mostrar u ocultar", action: #selector(toggleVisible), keyEquivalent: "").target = self
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Salir", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         status.menu = menu
-
-        // Mientras trabaja, el panel no acepta teclado: lo que escribe va a tu app.
-        cancellable = agent.$running.sink { [weak self] running in
-            guard let self else { return }
-            self.panel.acceptsKeys = !running
-            if running, self.panel.isKeyWindow {
-                self.panel.orderOut(nil)
-                self.panel.orderFrontRegardless()
-            }
-        }
 
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
@@ -62,13 +86,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         agent.lastApp = NSWorkspace.shared.frontmostApplication
 
-        registerHotKey()
+        registerHotKeys()
         let escape: (NSEvent) -> Void = { [weak self] event in
             guard event.keyCode == 53,
                   event.cgEvent?.getIntegerValueField(.eventSourceUserData) != Input.mark else { return }
             MainActor.assumeIsolated {
                 guard let self else { return }
-                if Date().timeIntervalSince(self.lastEscape) < 0.6 { self.agent.stop() }
+                if Date().timeIntervalSince(self.lastEscape) < 0.6 {
+                    self.agent.stop()
+                    self.voice.cancel()
+                    self.state.typing = false
+                }
                 self.lastEscape = Date()
             }
         }
@@ -80,22 +108,66 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Muestra los diálogos de permisos la primera vez.
         AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
-        show()
+        agent.prepare(model: state.model)   // Claude queda encendido: la primera tarea no espera el arranque.
+        panel.orderFrontRegardless()
     }
 
-    @objc func show() { panel.makeKeyAndOrderFront(nil) }
+    /// La ventana mide lo que mide su contenido (para no tapar clics), anclada arriba a la derecha.
+    private func fit(_ size: CGSize) {
+        let frame = panel.frame
+        guard size.height > 0, abs(size.height - frame.height) > 0.5 else { return }
+        panel.setFrame(NSRect(x: frame.minX, y: frame.maxY - size.height, width: frame.width, height: size.height),
+                       display: true)
+    }
 
-    private func registerHotKey() {
+    /// Empieza a escuchar; si ya escucha, manda; si está trabajando, para.
+    private func talk() {
+        if agent.running { agent.stop(); return }
+        panel.orderFrontRegardless()
+        if !voice.listening { state.draft = ""; state.typing = false; state.showResult = false }
+        voice.toggle(onText: { [weak self] in self?.state.draft = $0 },
+                     onDone: { [weak self] in self?.state.draft = $0; self?.send() },
+                     onError: { [weak self] in self?.agent.show($0); self?.state.showResult = true })
+    }
+
+    private func type() {
+        guard !agent.running else { return }
+        voice.cancel()
+        state.draft = ""
+        state.showResult = false
+        state.typing = true
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    private func send() {
+        agent.model = state.model
+        agent.vision = state.vision
+        state.typing = false
+        agent.start(state.draft)
+    }
+
+    @objc private func talkFromMenu() { talk() }
+    @objc private func typeFromMenu() { type() }
+    @objc private func toggleVisible() {
+        if panel.isVisible { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
+    }
+
+    private func registerHotKeys() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: OSType(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, pointer in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, pointer in
+            var key = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
+                              nil, MemoryLayout<EventHotKeyID>.size, nil, &key)
             let me = Unmanaged<AppDelegate>.fromOpaque(pointer!).takeUnretainedValue()
-            MainActor.assumeIsolated { me.show() }
+            let id = key.id
+            MainActor.assumeIsolated { if id == 1 { me.talk() } else { me.type() } }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
-        var ref: EventHotKeyRef?
-        RegisterEventHotKey(UInt32(kVK_Space), UInt32(optionKey),
-                            EventHotKeyID(signature: OSType(Input.mark), id: 1),
-                            GetApplicationEventTarget(), 0, &ref)
+        for (id, modifiers) in [(UInt32(1), UInt32(optionKey)), (UInt32(2), UInt32(optionKey | shiftKey))] {
+            var ref: EventHotKeyRef?
+            RegisterEventHotKey(UInt32(kVK_Space), modifiers, EventHotKeyID(signature: OSType(Input.mark), id: id),
+                                GetApplicationEventTarget(), 0, &ref)
+        }
     }
 }
 
@@ -105,18 +177,25 @@ struct Main {
     static func main() {
         signal(SIGPIPE, SIG_IGN)
         let args = CommandLine.arguments
+        func value(_ flag: String) -> String? {
+            guard let i = args.firstIndex(of: flag), args.count > i + 1 else { return nil }
+            return args[i + 1]
+        }
+        let model = value("--model") ?? "claude-haiku-5-5"
         if args.contains("--selftest") { exit(SelfTest.run()) }
 
         // Solo planear (no necesita permisos ni toca nada): Planeo --plan "tarea" [--model id]
-        if let i = args.firstIndex(of: "--plan"), args.count > i + 1 {
-            var model = "claude-opus-5-6"
-            if let m = args.firstIndex(of: "--model"), args.count > m + 1 { model = args[m + 1] }
+        if let task = value("--plan") {
             do {
                 let brain = try Brain(model: model)
-                defer { brain.stop() }
-                let plan = try brain.ask(text: "Tarea del usuario: \(args[i + 1])\nPaso 1. App activa: Finder\nElementos: (ninguno)", jpeg: nil)
+                // --warm: espera como lo hace la app, con Claude ya encendido.
+                if args.contains("--warm") { Thread.sleep(forTimeInterval: 4) }
+                let start = Date()
+                let plan = try brain.ask(text: "Tarea del usuario: \(task)\nPaso 1. App activa: Finder\nElementos: (ninguno)", jpeg: nil)
                 print(plan.say)
                 for action in plan.actions { print("-", action.type, action.name ?? action.keys ?? action.text ?? "") }
+                print(String(format: "respuesta en %.2f s", Date().timeIntervalSince(start)))
+                brain.stop()
                 exit(0)
             } catch {
                 print(error.localizedDescription)
@@ -126,14 +205,15 @@ struct Main {
 
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
+        if let path = value("--snapshot") { exit(Snapshot.write(to: path)) }
         // Modo terminal: Planeo --run "tarea" [--model id] [--no-screen]
-        if let i = args.firstIndex(of: "--run"), args.count > i + 1 {
+        if let task = value("--run") {
             let agent = Agent()
-            if let m = args.firstIndex(of: "--model"), args.count > m + 1 { agent.model = args[m + 1] }
-            agent.sendScreenshot = !args.contains("--no-screen")
-            agent.start(args[i + 1])
+            agent.model = model
+            if args.contains("--no-screen") { agent.vision = "never" }
+            agent.start(task)
             Task { @MainActor in
-                while agent.running { try? await Task.sleep(nanoseconds: 200_000_000) }
+                while agent.running { try? await Task.sleep(nanoseconds: 100_000_000) }
                 exit(agent.log.last == "Listo." ? 0 : 1)
             }
             RunLoop.main.run()

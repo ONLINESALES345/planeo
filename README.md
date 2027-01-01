@@ -4,7 +4,9 @@ Dile a tu Mac qué hacer, por voz o por texto, y Claude lo hace: abre apps, hace
 
 Proyecto independiente, inspirado en la idea de los agentes que manejan la computadora. No está afiliado a OpenAI ni a Anthropic.
 
-> **Versión 0.1.0, experimental.** Solo se ha probado de principio a fin con una tarea sencilla (una multiplicación en la Calculadora, sin captura de pantalla). La voz y la vista de pantalla aún no se han probado. Úsala mirando la pantalla.
+Una burbuja flotante se queda encima de todo: otros escritorios, otras apps y pantalla completa.
+
+> **Versión 0.2.0, experimental.** La 0.1.0 hizo de principio a fin una tarea sencilla en la Calculadora. En la 0.2.0 están probados la compilación, las pruebas internas, la ventana flotante y la respuesta de Claude; el control de la Mac, la voz y la vista de pantalla faltan por probar. Úsala mirando la pantalla.
 
 ## Requisitos
 
@@ -26,17 +28,21 @@ Al abrirla, dale **Accesibilidad** y **Grabación de pantalla**, y ciérrala y �
 
 ## Usar
 
-- `⌥ Espacio` abre el panel.
-- Escribe la tarea o toca el micrófono.
-- `Esc Esc` o **Parar** la detienen.
-- Elige modelo: Opus (más listo), Sonnet o Haiku (más rápido).
+- `⌥ Espacio` (o clic en el orbe): escucha. Se manda solo al dejar de hablar.
+- `⌥ ⇧ Espacio`: escribir.
+- Arrastra el orbe para moverlo.
+- `Esc Esc` o ■ lo detienen.
+- **Modelo:** Haiku (rápido, el normal), Sonnet u Opus.
+- **Ver:** *auto* solo captura la pantalla cuando hace falta, que es lo más rápido; *siempre* o *nunca*.
+
+"Abre Safari" y órdenes así se hacen al instante, sin consultar al modelo. Claude se queda encendido en segundo plano para no perder tiempo al arrancar.
 
 ## Seguridad y privacidad
 
 - Pide permiso antes de lo que el modelo marque como riesgoso, y siempre ante botones como Enviar, Borrar o Pagar, `⌘⌫`, Return en apps de mensajes y escribir en una terminal.
 - No escribe en campos de contraseña.
 - Estos candados no son infalibles: un clic por coordenadas depende de que el modelo avise. No la dejes sola con cosas delicadas.
-- En cada paso se envían a Claude los textos de la ventana activa y, si **Ver pantalla** está encendido, una captura de la pantalla principal.
+- En cada paso se envían a Claude los textos de la ventana activa y, cuando toca según **Ver**, una captura de la pantalla principal.
 
 ## Terminal
 
@@ -45,7 +51,7 @@ dist/Planeo.app/Contents/MacOS/Planeo --selftest
 ```
 
 ```bash
-dist/Planeo.app/Contents/MacOS/Planeo --plan "abre la Calculadora"
+dist/Planeo.app/Contents/MacOS/Planeo --plan "abre la Calculadora" --warm
 ```
 
 ## Licencia

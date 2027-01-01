@@ -6,14 +6,32 @@ final class Agent: ObservableObject {
     @Published var running = false
     @Published var log: [String] = []
     @Published var pending: String?          // acción esperando permiso
-    var model = "claude-opus-5-6"
-    var sendScreenshot = true
+    var model = "claude-haiku-5-5"
+    var vision = "auto"                      // auto, always, never
     var lastApp: NSRunningApplication?
 
     private var task: Task<Void, Never>?
     private var brain: Brain?
+    private var spare: (model: String, brain: Brain)?
     private var answer: CheckedContinuation<Bool, Never>?
     private let maxSteps = 25
+
+    /// Deja un Claude encendido y esperando para la siguiente tarea.
+    func prepare(model: String) {
+        if let spare, spare.model == model, spare.brain.isRunning { return }
+        spare?.brain.stop()
+        spare = (try? Brain(model: model)).map { (model, $0) }
+    }
+
+    private func takeBrain() throws -> Brain {
+        if let spare, spare.model == model, spare.brain.isRunning {
+            self.spare = nil
+            return spare.brain
+        }
+        return try Brain(model: model)
+    }
+
+    func show(_ line: String) { log = [line] }
 
     func start(_ goal: String) {
         guard !running, !goal.trimmingCharacters(in: .whitespaces).isEmpty else { return }
@@ -26,6 +44,7 @@ final class Agent: ObservableObject {
             brain?.stop()
             brain = nil
             running = false
+            if !CommandLine.arguments.contains("--run") { prepare(model: model) }
         }
     }
 
@@ -55,20 +74,33 @@ final class Agent: ObservableObject {
     }
 
     private func run(_ goal: String) async throws {
+        if let name = Fast.appName(in: goal), let url = Fast.find(name) {
+            let app = try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
+            lastApp = app
+            note("Abrí \(app.localizedName ?? name).")
+            note("Listo.")
+            return
+        }
         guard AXIsProcessTrusted() else {
             throw PlaneoError("Falta el permiso de Accesibilidad (Ajustes › Privacidad y seguridad).")
         }
-        let brain = try Brain(model: model)
+        let brain = try takeBrain()
         self.brain = brain
         lastApp?.activate()
         var feedback = ""
+        var look = false
 
         for step in 1...maxSteps {
             try Task.checkCancellation()
             let app = target
             let elements = app.map { Screen.elements(of: $0) } ?? []
             var shot: Shot?
-            if sendScreenshot { shot = try await Screen.capture() }
+            // La captura es lo más lento: en "auto" solo va si la app casi no expone elementos o el modelo la pide.
+            if vision == "always" || (vision == "auto" && (look || (step > 1 && elements.count < 5))) {
+                do { shot = try await Screen.capture() }
+                catch { feedback += " No hay captura: falta el permiso de Grabación de pantalla." }
+            }
+            look = false
 
             let list = elements.enumerated()
                 .map { "\($0.offset) \($0.element.role) \"\($0.element.label)\"" }
@@ -103,17 +135,21 @@ final class Agent: ObservableObject {
                     askAll = false
                     app?.activate()
                 }
+                if action.type == "look" {
+                    if vision == "never" { feedback = "La captura está desactivada." } else { look = true }
+                    break
+                }
                 do { try await perform(action, element: element, shot: shot) }
                 catch let error as PlaneoError {
                     feedback = "La última acción falló: \(error.localizedDescription)"
                     note(feedback)
                     break
                 }
-                try await Task.sleep(nanoseconds: 150_000_000)
+                try await Task.sleep(nanoseconds: 60_000_000)
                 if action.type == "open_app" { lastApp = NSWorkspace.shared.frontmostApplication; break }
             }
             if plan.done { note("Listo."); return }
-            try await Task.sleep(nanoseconds: 350_000_000)
+            try await Task.sleep(nanoseconds: 200_000_000)
         }
         note("Llegué al límite de \(maxSteps) pasos.")
     }

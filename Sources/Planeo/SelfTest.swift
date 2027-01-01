@@ -26,6 +26,9 @@ enum SelfTest {
         check("pide permiso para escribir en Terminal",
               asks(#"{"type":"type","text":"ls"}"#, bundle: "com.apple.Terminal"))
         check("return normal no pregunta", !asks(#"{"type":"key","keys":"return"}"#))
+        check("atajo: abre Safari", Fast.appName(in: "Abre Safari.") == "Safari")
+        check("atajo: no aplica a tareas largas", Fast.appName(in: "abre Notas y escribe hola") == nil)
+        check("atajo: encuentra la Calculadora", Fast.find("Calculator") != nil)
         return failed == 0 ? 0 : 1
     }
 }

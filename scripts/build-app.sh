@@ -2,7 +2,7 @@
 # Compila Planeo y arma dist/Planeo.app (firma ad-hoc).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-VERSION="0.1.0"
+VERSION="0.2.0"
 swift build -c release
 APP=dist/Planeo.app
 rm -rf dist && mkdir -p "$APP/Contents/MacOS"
@@ -19,6 +19,8 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
+  <key>CFBundleDevelopmentRegion</key><string>es</string>
+  <key>CFBundleLocalizations</key><array><string>es</string><string>en</string></array>
   <key>NSMicrophoneUsageDescription</key><string>Planeo usa el micrófono para dictarle tareas.</string>
   <key>NSSpeechRecognitionUsageDescription</key><string>Planeo convierte tu voz en texto.</string>
 </dict></plist>

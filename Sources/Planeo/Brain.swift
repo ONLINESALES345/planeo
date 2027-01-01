@@ -39,6 +39,8 @@ final class Brain {
         try process.run()
     }
 
+    var isRunning: Bool { process.isRunning }
+
     func stop() {
         if process.isRunning { process.terminate() }
     }

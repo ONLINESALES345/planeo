@@ -23,7 +23,7 @@ enum Screen {
         let mine = content.applications.filter { $0.processID == ProcessInfo.processInfo.processIdentifier }
         let filter = SCContentFilter(display: display, excludingApplications: mine, exceptingWindows: [])
         let config = SCStreamConfiguration()
-        config.width = min(1280, display.width)
+        config.width = min(1024, display.width)
         config.height = config.width * display.height / display.width
         let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
         guard let jpeg = NSBitmapImageRep(cgImage: image)
