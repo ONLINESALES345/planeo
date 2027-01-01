@@ -6,7 +6,7 @@ Proyecto independiente, inspirado en la idea de los agentes que manejan la compu
 
 Una burbuja flotante se queda encima de todo: otros escritorios, otras apps y pantalla completa.
 
-> **Versión 0.2.0, experimental.** La 0.1.0 hizo de principio a fin una tarea sencilla en la Calculadora. En la 0.2.0 están probados la compilación, las pruebas internas, la ventana flotante, la respuesta de Claude y el control en la Calculadora; la voz y la vista de pantalla faltan por probar. El cursor propio (en el código, todavía sin descarga) solo se ha probado moviéndose, no dentro de una tarea. Úsala mirando la pantalla.
+> **Versión 0.2.0, experimental.** La 0.1.0 hizo de principio a fin una tarea sencilla en la Calculadora. En la 0.2.0 están probados la compilación, las pruebas internas, la ventana flotante, la respuesta de Claude y el control en la Calculadora; la voz y la vista de pantalla faltan por probar. El cursor propio solo se ha probado moviéndose, no dentro de una tarea. Úsala mirando la pantalla.
 
 ## Requisitos
 
@@ -42,17 +42,16 @@ Al abrirla, dale **Accesibilidad** y **Grabación de pantalla**, y ciérrala y �
 
 - Pide permiso antes de lo que el modelo marque como riesgoso, y siempre ante botones como Enviar, Borrar o Pagar, `⌘⌫`, Return en apps de mensajes y escribir en una terminal.
 - No escribe en campos de contraseña.
+- No abre puertos ni acepta órdenes de otros equipos o programas. Las versiones 0.1.0 y 0.2.0 sí aceptaban órdenes de otros programas de tu Mac (`--run`): no las uses.
 - Estos candados no son infalibles: un clic por coordenadas depende de que el modelo avise. No la dejes sola con cosas delicadas.
 - En cada paso se envían a Claude los textos de la ventana activa y, cuando toca según **Ver**, una captura de la pantalla principal.
 
-## Terminal
+## Desarrollo
+
+Los modos de terminal (`--plan`, `--run`) solo existen en compilaciones de desarrollo, no en la app.
 
 ```bash
-dist/Planeo.app/Contents/MacOS/Planeo --selftest
-```
-
-```bash
-dist/Planeo.app/Contents/MacOS/Planeo --plan "abre la Calculadora" --warm
+swift run Planeo --selftest
 ```
 
 ## Licencia

@@ -7,6 +7,7 @@ final class Agent: ObservableObject {
     @Published var log: [String] = []
     @Published var pending: String?          // acción esperando permiso
     var model = "claude-haiku-5-5"
+    var terminalMode = false                 // solo lo activa el modo --run de desarrollo
     var vision = "auto"                      // auto, always, never
     var lastApp: NSRunningApplication?
 
@@ -45,7 +46,7 @@ final class Agent: ObservableObject {
             brain = nil
             Cursor.shared.hide()
             running = false
-            if !CommandLine.arguments.contains("--run") { prepare(model: model) }
+            if !terminalMode { prepare(model: model) }
         }
     }
 
@@ -64,13 +65,13 @@ final class Agent: ObservableObject {
 
     private func note(_ line: String) {
         log.append(line)
-        if CommandLine.arguments.contains("--run") { print(line) }
+        if terminalMode { print(line) }
     }
 
     private var target: NSRunningApplication? {
         let front = NSWorkspace.shared.frontmostApplication
         if let front, front.processIdentifier != ProcessInfo.processInfo.processIdentifier,
-           !CommandLine.arguments.contains("--run") { return front }
+           !terminalMode { return front }
         return lastApp ?? front
     }
 
@@ -157,7 +158,7 @@ final class Agent: ObservableObject {
     }
 
     private func confirm(_ text: String) async -> Bool {
-        if CommandLine.arguments.contains("--run") { return false }
+        if terminalMode { return false }
         pending = text
         return await withCheckedContinuation { answer = $0 }
     }

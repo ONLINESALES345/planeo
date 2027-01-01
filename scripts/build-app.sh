@@ -29,6 +29,7 @@ PLIST
 # Sin él se firma ad-hoc y hay que volver a darlos en cada compilación.
 IDENTITY="-"
 security find-identity -p codesigning | grep -q '"Planeo Local Signing"' && IDENTITY="Planeo Local Signing"
+IDENTITY="${SIGN_IDENTITY:-$IDENTITY}"
 codesign --force --sign "$IDENTITY" "$APP"
 (cd dist && ditto -c -k --keepParent Planeo.app Planeo.zip)
 echo "Listo: $APP"

@@ -177,12 +177,17 @@ struct Main {
     static func main() {
         signal(SIGPIPE, SIG_IGN)
         let args = CommandLine.arguments
+        if args.contains("--selftest") { exit(SelfTest.run()) }
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        // Los modos de terminal solo existen al compilar para desarrollo (swift build). En la app instalada
+        // cualquier programa podría usarlos para manejar tu Mac con los permisos de Planeo.
+        #if DEBUG
         func value(_ flag: String) -> String? {
             guard let i = args.firstIndex(of: flag), args.count > i + 1 else { return nil }
             return args[i + 1]
         }
         let model = value("--model") ?? "claude-haiku-5-5"
-        if args.contains("--selftest") { exit(SelfTest.run()) }
 
         // Solo planear (no necesita permisos ni toca nada): Planeo --plan "tarea" [--model id]
         if let task = value("--plan") {
@@ -203,8 +208,6 @@ struct Main {
             }
         }
 
-        let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
         if let path = value("--snapshot") { exit(Snapshot.write(to: path)) }
         // Prueba visual del cursor, sin permisos: Planeo --cursor-test
         if args.contains("--cursor-test") {
@@ -220,6 +223,7 @@ struct Main {
         // Modo terminal: Planeo --run "tarea" [--model id] [--no-screen]
         if let task = value("--run") {
             let agent = Agent()
+            agent.terminalMode = true
             agent.model = model
             if args.contains("--no-screen") { agent.vision = "never" }
             agent.start(task)
@@ -229,6 +233,7 @@ struct Main {
             }
             app.run()
         }
+        #endif
         let delegate = AppDelegate()
         app.delegate = delegate
         app.run()
