@@ -6,7 +6,7 @@ Proyecto independiente, inspirado en la idea de los agentes que manejan la compu
 
 Una burbuja flotante se queda encima de todo: otros escritorios, otras apps y pantalla completa.
 
-> **Versión 0.4.1, experimental.** Versiones anteriores completaron cálculos sencillos en la Calculadora. El cursor propio no se ha probado dentro de una tarea, ni el botón de silencio con clics reales, ni la escucha continua, ni la vista de pantalla. Úsala mirando la pantalla.
+> **Versión 0.5.0, experimental.** Versiones anteriores completaron cálculos sencillos en la Calculadora. El cursor propio no se ha probado dentro de una tarea, ni el botón de silencio con clics reales, ni la escucha continua, ni la vista de pantalla. Úsala mirando la pantalla.
 
 ## Requisitos
 
@@ -32,6 +32,7 @@ Al abrirla, dale **Accesibilidad** y **Grabación de pantalla**, y ciérrala y �
 - Manos libres: al terminar vuelve a escucharte. Se apaga con ■, `Esc Esc`, el botón del micrófono, o diciendo "ya, gracias", "para" o "adiós". Mientras esté encendido, lo que oiga lo tomará como orden.
 - `⌥ ⇧ Espacio` o el botón del teclado: escribir.
 - Botón del micrófono, bajo el orbe: silenciarlo o activarlo. Silenciado (rojo), Planeo no escucha.
+- El orbe es transparente mientras te escucha y oscuro cuando actúa o está en reposo.
 - Arrastra el orbe para moverlo.
 - `Esc Esc` o ■ lo detienen.
 - Planeo tiene su propio cursor naranja, para que veas a dónde va. Casi siempre pulsa sin mover tu mouse; cuando no puede, lo usa un instante y lo regresa.

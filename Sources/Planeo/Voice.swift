@@ -1,7 +1,7 @@
 import AVFoundation
 import Speech
 
-/// Dictado: termina solo tras 1.1 s de silencio.
+/// Dictado: termina solo tras 1.8 s de silencio.
 @MainActor
 final class Voice: ObservableObject {
     @Published var listening = false
@@ -13,6 +13,13 @@ final class Voice: ObservableObject {
     private var heard = ""
     private var onDone: ((String) -> Void)?
     private var onSilence: (() -> Void)?
+
+    private static let vocabulary: [String] = {
+        let apps = ["/Applications", "/System/Applications"].flatMap {
+            (try? FileManager.default.contentsOfDirectory(atPath: $0)) ?? []
+        }
+        return ["Planeo"] + apps.filter { $0.hasSuffix(".app") }.map { String($0.dropLast(4)) }.prefix(90)
+    }()
 
     func toggle(onText: @escaping (String) -> Void, onDone: @escaping (String) -> Void,
                 onError: @escaping (String) -> Void, onSilence: @escaping () -> Void) {
@@ -66,6 +73,8 @@ final class Voice: ObservableObject {
         }
         let request = SFSpeechAudioBufferRecognitionRequest()
         request.requiresOnDeviceRecognition = recognizer.supportsOnDeviceRecognition
+        request.taskHint = .dictation
+        request.contextualStrings = Voice.vocabulary     // nombres de tus apps, para reconocerlos mejor
         self.request = request
         heard = ""
         Voice.tap(engine.inputNode, request) { level in
@@ -77,7 +86,7 @@ final class Voice: ObservableObject {
         recognition = Voice.recognize(recognizer, request) { text, ended in
             Task { @MainActor [weak self] in
                 guard let self, self.listening, self.request === request else { return }
-                if let text, !text.isEmpty { self.heard = text; onText(text); self.wait(1.1) }
+                if let text, !text.isEmpty { self.heard = text; onText(text); self.wait(1.8) }
                 if ended { self.finish(send: true) }
             }
         }

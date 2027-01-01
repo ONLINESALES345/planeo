@@ -28,38 +28,50 @@ struct OverlayActions {
     var resized: (CGSize) -> Void = { _ in }
 }
 
-/// El orbe: un planeador sobre brasa. Late con tu voz y gira mientras trabaja.
+/// El orbe: cristal naranja. Transparente mientras te escucha; oscuro en reposo o cuando actúa.
 struct Orb: View {
     let listening: Bool
     let working: Bool
     let level: CGFloat
 
+    private var glass: RadialGradient {
+        let colors = listening
+            ? [Color(red: 1, green: 0.80, blue: 0.55).opacity(0.30), Color(red: 1, green: 0.52, blue: 0.10).opacity(0.55)]
+            : [Color(red: 0.55, green: 0.26, blue: 0.06).opacity(0.96), Color(red: 0.22, green: 0.09, blue: 0.02).opacity(0.96)]
+        return RadialGradient(colors: colors, center: UnitPoint(x: 0.35, y: 0.3), startRadius: 2, endRadius: 46)
+    }
+
     var body: some View {
         ZStack {
+            if listening {
+                Circle()
+                    .fill(Color.orange.opacity(0.16))
+                    .frame(width: 60, height: 60)
+                    .scaleEffect(1.02 + level * 0.32)
+            }
             Circle()
-                .fill(Color.orange.opacity(0.28))
+                .fill(glass)
                 .frame(width: 58, height: 58)
-                .scaleEffect(listening ? 1.05 + level * 0.35 : 0.9)
-            Circle()
-                .fill(LinearGradient(colors: [Color(red: 1, green: 0.72, blue: 0.3),
-                                              Color(red: 0.93, green: 0.32, blue: 0.32)],
-                                     startPoint: .topLeading, endPoint: .bottomTrailing))
-                .frame(width: 52, height: 52)
-                .overlay(Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1))
+                .overlay(Circle().strokeBorder(
+                    LinearGradient(colors: [.white.opacity(0.75), .white.opacity(0.08), .orange.opacity(0.6)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1.5))
+                .shadow(color: .black.opacity(0.3), radius: 6, y: 3)
+                .scaleEffect(listening ? 1 + level * 0.06 : 1)
             Image(systemName: "paperplane.fill")
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(listening ? Color(red: 0.25, green: 0.09, blue: 0) : Color(red: 1, green: 0.66, blue: 0.3))
             if working {
                 TimelineView(.animation) { context in
                     Circle()
                         .trim(from: 0, to: 0.28)
-                        .stroke(.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .frame(width: 60, height: 60)
+                        .stroke(Color.orange, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .frame(width: 66, height: 66)
                         .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate * 360))
                 }
             }
         }
         .frame(width: 80, height: 80)
+        .animation(.easeInOut(duration: 0.25), value: listening)
         .animation(.easeOut(duration: 0.12), value: level)
     }
 }
