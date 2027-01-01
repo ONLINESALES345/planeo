@@ -4,7 +4,7 @@ Dile a tu Mac qué hacer, por voz o por texto, y Claude lo hace: abre apps, hace
 
 Proyecto independiente, inspirado en la idea de los agentes que manejan la computadora. No está afiliado a OpenAI ni a Anthropic.
 
-> **Versión 0.1.0, experimental.** Compila y pasa sus pruebas internas, pero el control de la Mac de principio a fin todavía no se ha probado. Úsala mirando la pantalla.
+> **Versión 0.1.0, experimental.** Solo se ha probado de principio a fin con una tarea sencilla (una multiplicación en la Calculadora, sin captura de pantalla). La voz y la vista de pantalla aún no se han probado. Úsala mirando la pantalla.
 
 ## Requisitos
 
